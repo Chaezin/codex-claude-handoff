@@ -1,4 +1,5 @@
 .gitattributes
+.github/workflows/ci.yml
 .gitignore
 CHANGELOG.md
 CONTRIBUTING.md
@@ -7,6 +8,7 @@ README.md
 README.zh-CN.md
 SECURITY.md
 docs/architecture.md
+docs/assets/handoff-demo.gif
 docs/privacy-model.md
 docs/release-checklist.md
 docs/troubleshooting.md

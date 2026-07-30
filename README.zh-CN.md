@@ -2,6 +2,22 @@
 
 这是一个本地、文件式、过程可见的互审工具。它让 Codex Desktop 和 Claude Code 围绕同一份方案交叉检查，并把每轮结果保存成 Markdown，方便追踪和复盘。
 
+![Codex 与 Claude Code 交接流程示意动画](docs/assets/handoff-demo.gif)
+
+这是一段程序生成的示意动画，不包含真实桌面、账号、项目或对话内容。
+
+## 工作流程
+
+```mermaid
+flowchart LR
+    A["启动 handoff"] --> B["Codex 撰写方案"]
+    B --> C["Claude Code 审查"]
+    C --> D["Codex 核验并修改"]
+    D --> E{"是否批准？"}
+    E -- "否" --> C
+    E -- "是" --> F["生成最终评审文件"]
+```
+
 ## 包含内容
 
 - `handoff-runner`：初始化并启动 handoff。

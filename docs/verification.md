@@ -17,3 +17,5 @@ For a release, set `HANDOFF_PRIVATE_DENYLIST` to a file outside the repository a
 The Node contract tests check isolation arguments, missing configuration behavior, sanitized path errors, deep-link validation, and contract consistency. The PowerShell suite covers state transitions, visible-loop ownership, archival, and cleanup.
 
 Generate a ZIP only after the source scan passes. Extract it into a different directory, then repeat allowlist and privacy scans against the extracted copy.
+
+GitHub Actions repeats the test suite on every pull request and every push to `main`. Its privacy check runs against a tracked release snapshot, so repository metadata is not scanned as package content. The private release denylist remains local and is still required for a release scan.
