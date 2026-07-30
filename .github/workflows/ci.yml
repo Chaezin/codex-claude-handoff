@@ -48,9 +48,7 @@ jobs:
 
       - name: Verify contract tooling
         shell: pwsh
-        run: |
-          ./kit/tests/contract-tools.test.ps1
-          ./scripts/verify-app-server-contract.ps1
+        run: ./kit/tests/contract-tools.test.ps1
 
       - name: Verify release snapshot
         shell: pwsh

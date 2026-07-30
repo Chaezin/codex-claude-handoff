@@ -18,4 +18,4 @@ The Node contract tests check isolation arguments, missing configuration behavio
 
 Generate a ZIP only after the source scan passes. Extract it into a different directory, then repeat allowlist and privacy scans against the extracted copy.
 
-GitHub Actions repeats the test suite on every pull request and every push to `main`. Its privacy check runs against a tracked release snapshot, so repository metadata is not scanned as package content. The private release denylist remains local and is still required for a release scan.
+GitHub Actions repeats the portable test suite on every pull request and every push to `main`. Its privacy check runs against a tracked release snapshot, so repository metadata is not scanned as package content. The hosted runner does not install Codex CLI, so live CLI contract verification remains a local release check. The private release denylist also remains local and is still required for a release scan.
