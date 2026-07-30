@@ -1,0 +1,19 @@
+# Verification
+
+Run from the repository root:
+
+```powershell
+pwsh -NoProfile -File .\kit\tests\run-handoff-tests.ps1
+node --test .\kit\tests\codex-app-server-launcher.test.mjs
+pwsh -NoProfile -File .\kit\tests\path-portability.test.ps1
+pwsh -NoProfile -File .\kit\tests\privacy-scan.test.ps1
+pwsh -NoProfile -File .\kit\tests\clean-room.test.ps1
+pwsh -NoProfile -File .\scripts\compare-release-allowlist.ps1 -Root .
+pwsh -NoProfile -File .\scripts\privacy-scan.ps1 -Root .
+```
+
+For a release, set `HANDOFF_PRIVATE_DENYLIST` to a file outside the repository and add `-ReleaseMode`.
+
+The Node contract tests check isolation arguments, missing configuration behavior, sanitized path errors, deep-link validation, and contract consistency. The PowerShell suite covers state transitions, visible-loop ownership, archival, and cleanup.
+
+Generate a ZIP only after the source scan passes. Extract it into a different directory, then repeat allowlist and privacy scans against the extracted copy.

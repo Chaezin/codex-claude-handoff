@@ -1,0 +1,35 @@
+{
+  "project": "C:\\path\\to\\project",
+  "round": 1,
+  "max_rounds": 7,
+  "turn": "codex",
+  "last_verdict": null,
+  "pending_review_file": null,
+  "visible_session_name": null,
+  "visible_round": 1,
+  "visible_last_claude_counterspec_file": null,
+  "visible_last_codex_review_file": null,
+  "visible_final_review_file": null,
+  "visible_stop_reason": null,
+  "visible_last_error": null,
+  "visible_last_runner_event": null,
+  "visible_last_prompt_submit_status": null,
+  "guard_status": "not_loaded",
+  "missing_guards": [
+    "agents-best-practices",
+    "clean-code-guard",
+    "test-guard",
+    "docs-guard"
+  ],
+  "status": "active",
+  "initiator": "codex",
+  "started_at": "2026-06-23T00:00:00+08:00",
+  "history": [
+    {
+      "round": 1,
+      "turn": "codex",
+      "file": "round-1-codex.md",
+      "verdict": null
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Handoff Runner"
+  short_description: "Run or resume the local handoff state machine"
+  default_prompt: "Use $handoff-runner to initialize, run, resume, or inspect the local Codex-Claude handoff state machine for this project."

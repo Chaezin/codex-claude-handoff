@@ -1,0 +1,4 @@
+interface:
+  display_name: "Handoff Runner"
+  short_description: "Start local Codex-Claude handoff loops"
+  default_prompt: "Use $handoff-runner to start a local Codex-Claude handoff for my project."

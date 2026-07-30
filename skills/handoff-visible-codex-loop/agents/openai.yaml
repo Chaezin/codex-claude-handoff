@@ -1,0 +1,4 @@
+interface:
+  display_name: "Handoff Visible Codex Loop"
+  short_description: "Run the Codex-owned visible handoff loop from a Codex thread."
+  default_prompt: "Use $handoff-visible-codex-loop to monitor a project .handoff folder and continue Codex review rounds in this visible thread."

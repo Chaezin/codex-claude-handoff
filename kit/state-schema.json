@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/codex-claude-handoff/state-schema.json",
+  "title": "Codex-Claude handoff state",
+  "type": "object",
+  "required": [
+    "project",
+    "round",
+    "max_rounds",
+    "turn",
+    "status",
+    "initiator",
+    "history",
+    "guard_status",
+    "missing_guards"
+  ],
+  "properties": {
+    "project": { "type": "string", "minLength": 1 },
+    "round": { "type": "integer", "minimum": 1 },
+    "max_rounds": { "type": "integer", "minimum": 1, "maximum": 7 },
+    "turn": { "enum": ["codex", "claude"] },
+    "last_verdict": {
+      "type": ["string", "null"],
+      "enum": ["APPROVED", "REVISE", "BLOCKED", "-", null]
+    },
+    "pending_review_file": { "type": ["string", "null"] },
+    "status": {
+      "enum": ["active", "approved", "blocked", "capped", "halted"]
+    },
+    "initiator": { "enum": ["codex", "claude"] },
+    "started_at": { "type": "string" },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["round", "turn", "file", "verdict"],
+        "properties": {
+          "round": { "type": "integer", "minimum": 1 },
+          "turn": { "enum": ["codex", "claude"] },
+          "file": { "type": "string", "minLength": 1 },
+          "verdict": {
+            "type": ["string", "null"],
+            "enum": ["APPROVED", "REVISE", "BLOCKED", "-", null]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "guard_status": {
+      "enum": ["loaded", "partial", "not_loaded"]
+    },
+    "missing_guards": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "agents-best-practices",
+          "clean-code-guard",
+          "test-guard",
+          "docs-guard"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "visible_session_name": { "type": ["string", "null"] },
+    "visible_round": { "type": "integer", "minimum": 1 },
+    "visible_last_claude_counterspec_file": { "type": ["string", "null"] },
+    "visible_last_codex_review_file": { "type": ["string", "null"] },
+    "visible_final_review_file": { "type": ["string", "null"] },
+    "visible_stop_reason": { "type": ["string", "null"] },
+    "visible_last_error": { "type": ["string", "null"] },
+    "visible_last_runner_event": { "type": ["string", "null"] },
+    "visible_last_prompt_submit_status": { "type": ["string", "null"] },
+    "visible_codex_thread_id": { "type": ["string", "null"] },
+    "visible_codex_thread_cwd": { "type": ["string", "null"] },
+    "visible_codex_thread_created_at": { "type": ["string", "null"] },
+    "review_archive_root": { "type": ["string", "null"] },
+    "review_archive_name": { "type": ["string", "null"] },
+    "review_archive_dir": { "type": ["string", "null"] }
+  },
+  "additionalProperties": true
+}

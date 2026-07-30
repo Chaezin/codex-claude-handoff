@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "cli_version": "codex-cli 0.145.0",
+  "generated_schema_sha256": "F7648CDFBD50BC09670B0B947ABB2093F3E3DF229DF72F189170E2AD733D04CA",
+  "required_methods": [
+    "thread/start",
+    "thread/resume",
+    "turn/start",
+    "turn/interrupt"
+  ],
+  "required_events": [
+    "turn/started",
+    "turn/completed",
+    "item/started",
+    "item/completed"
+  ]
+}
