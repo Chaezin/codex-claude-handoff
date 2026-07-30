@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Run handoff state-machine tests
+        shell: pwsh
+        run: ./kit/tests/run-handoff-tests.ps1
+
+      - name: Run launcher protocol tests
+        shell: pwsh
+        run: node --test ./kit/tests/codex-app-server-launcher.test.mjs
+
+      - name: Run portability and privacy regression tests
+        shell: pwsh
+        run: |
+          ./kit/tests/path-portability.test.ps1
+          ./kit/tests/privacy-scan.test.ps1
+
+      - name: Run clean-room installation test
+        shell: pwsh
+        run: ./kit/tests/clean-room.test.ps1
+
+      - name: Verify contract tooling
+        shell: pwsh
+        run: ./kit/tests/contract-tools.test.ps1
+
+      - name: Verify release snapshot
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "release.zip"
+          $snapshot = Join-Path $env:RUNNER_TEMP "release-snapshot"
+          git archive --format=zip --output=$archive HEAD
+          Expand-Archive -LiteralPath $archive -DestinationPath $snapshot
+          ./scripts/compare-release-allowlist.ps1 -Root $snapshot
+          ./scripts/privacy-scan.ps1 -Root $snapshot

@@ -3,6 +3,7 @@
 !*/
 !.gitattributes
 !.gitignore
+!.github/workflows/ci.yml
 !CHANGELOG.md
 !CONTRIBUTING.md
 !LICENSE
@@ -11,6 +12,7 @@
 !SECURITY.md
 !release-allowlist.txt
 !docs/architecture.md
+!docs/assets/handoff-demo.gif
 !docs/privacy-model.md
 !docs/release-checklist.md
 !docs/troubleshooting.md

@@ -4,6 +4,22 @@ A local, file-based review loop that lets Codex Desktop and Claude Code challeng
 
 [中文说明](README.zh-CN.md)
 
+![Illustrated Codex and Claude Code handoff sequence](docs/assets/handoff-demo.gif)
+
+The animation is a synthetic illustration. It does not contain a recorded desktop, account, project, or conversation.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Start a handoff"] --> B["Codex writes a proposal"]
+    B --> C["Claude Code reviews it"]
+    C --> D["Codex verifies and revises"]
+    D --> E{"Approved?"}
+    E -- "No" --> C
+    E -- "Yes" --> F["Final review artifacts"]
+```
+
 ## What is included
 
 - `handoff-runner`: initializes and starts a handoff.
