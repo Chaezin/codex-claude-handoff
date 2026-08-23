@@ -29,8 +29,6 @@ param(
 
     [int]$MaxRounds = 7,
 
-    [switch]$CleanHandoffOnFinal,
-
     [switch]$DryRunClaudeSession
 )
 
@@ -412,8 +410,7 @@ if ($verdict -eq "APPROVED") {
         -ProjectDir $resolvedProjectDir `
         -HandoffDir $resolvedHandoffDir `
         -ReviewArchiveRoot $ReviewArchiveRoot `
-        -ReviewName $ReviewName `
-        -CleanHandoffOnFinal:$CleanHandoffOnFinal | Out-Null
+        -ReviewName $ReviewName | Out-Null
     Write-Output "Codex approved Claude counterspec: $codexReviewPath"
     return
 }
@@ -430,8 +427,7 @@ if ($verdict -eq "BLOCKED") {
         -ProjectDir $resolvedProjectDir `
         -HandoffDir $resolvedHandoffDir `
         -ReviewArchiveRoot $ReviewArchiveRoot `
-        -ReviewName $ReviewName `
-        -CleanHandoffOnFinal:$CleanHandoffOnFinal | Out-Null
+        -ReviewName $ReviewName | Out-Null
     Write-Output "Codex blocked visible handoff: $codexReviewPath"
     return
 }

@@ -21,7 +21,11 @@ Windows accepted the `codex://` link. Check Codex Desktop manually; this status 
 
 ## `manual_required`
 
-The tool could not verify the next visible action. Follow the printed instruction in the existing client session.
+The tool could not verify the next visible action. For Claude submission, click Send once in the existing session. For a missing Codex automation tool, continue the task manually or explicitly choose the PowerShell polling fallback. Do not use GUI automation to create a heartbeat.
+
+## Claude prompt is written but not sent
+
+The launcher searches Windows UI Automation for Claude Code's accessible `Message input`, focuses it, dispatches the configured submit key once, and checks the transcript. If focus or transcript verification fails, inspect `open-claude-visible-session.log`; the launcher fails closed instead of sending repeated keys.
 
 ## Existing skill blocks installation
 

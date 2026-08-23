@@ -33,8 +33,6 @@ param(
 
     [switch]$VisibleCodexThreadMode,
 
-    [switch]$CleanHandoffOnFinal,
-
     [switch]$DryRunClaudeSession
 )
 
@@ -269,33 +267,13 @@ function Complete-VisibleClaudeVerdict {
         [Parameter(Mandatory = $true)][ValidateSet("APPROVED", "BLOCKED")][string]$Verdict
     )
 
-    $state = Read-HandoffState -ResolvedHandoffDir $ResolvedHandoffDir
-    $counterspecRound = Get-CounterspecRound -CounterspecName $CounterspecName -State $state
-    $finalReviewFile = Get-StateString -State $state -Name "pending_review_file"
-    if (-not $finalReviewFile) {
-        $finalReviewFile = Get-StateString -State $state -Name "visible_last_codex_review_file"
-    }
-    Set-StateProperty -State $state -Name "visible_last_claude_counterspec_file" -Value $CounterspecName
-    Set-StateProperty -State $state -Name "pending_review_file" -Value $null
-    Set-StateProperty -State $state -Name "visible_final_review_file" -Value $finalReviewFile
-    Set-StateProperty -State $state -Name "visible_stop_reason" -Value ($Verdict.ToLowerInvariant())
-    Set-StateProperty -State $state -Name "visible_last_runner_event" -Value "done"
-    Set-StateProperty -State $state -Name "visible_last_error" -Value $null
-    if ($Verdict -eq "APPROVED") {
-        $state.status = "approved"
-    } else {
-        $state.status = "blocked"
-    }
-    Write-HandoffState -ResolvedHandoffDir $ResolvedHandoffDir -State $state
-
-    & (Join-Path $PSScriptRoot "handoff-state.ps1") record-visible `
+    & (Join-Path $PSScriptRoot "handoff-state.ps1") finalize-visible `
         -HandoffDir $ResolvedHandoffDir `
-        -Round $counterspecRound `
         -Role claude `
         -Verdict $Verdict `
         -BodyPath $CounterspecName | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "handoff-state.ps1 record-visible failed"
+        throw "handoff-state.ps1 finalize-visible failed"
     }
     Commit-VisibleState -ResolvedHandoffDir $ResolvedHandoffDir -Role claude -Verdict $Verdict
 }
@@ -364,8 +342,7 @@ while ($true) {
             -ProjectDir $resolvedProjectDir `
             -HandoffDir $resolvedHandoffDir `
             -ReviewArchiveRoot $ReviewArchiveRoot `
-            -ReviewName $ReviewName `
-            -CleanHandoffOnFinal:$CleanHandoffOnFinal | Out-Null
+            -ReviewName $ReviewName | Out-Null
         Write-Output "[done] Visible handoff runner stopped: status=$status"
         return
     }
@@ -418,8 +395,7 @@ while ($true) {
             -ProjectDir $resolvedProjectDir `
             -HandoffDir $resolvedHandoffDir `
             -ReviewArchiveRoot $ReviewArchiveRoot `
-            -ReviewName $ReviewName `
-            -CleanHandoffOnFinal:$CleanHandoffOnFinal | Out-Null
+            -ReviewName $ReviewName | Out-Null
         Write-Output "[done] Visible handoff runner stopped on Claude verdict: $verdict"
         return
     }
@@ -487,8 +463,7 @@ while ($true) {
         -ProjectDir $resolvedProjectDir `
         -HandoffDir $resolvedHandoffDir `
         -ReviewArchiveRoot $ReviewArchiveRoot `
-        -ReviewName $ReviewName `
-        -CleanHandoffOnFinal:($CleanHandoffOnFinal -and ([string]$state.status -ne "active")) | Out-Null
+        -ReviewName $ReviewName | Out-Null
     Write-Output "[state] pending_review_file=$($state.pending_review_file) status=$($state.status)"
     if ([string]$state.status -ne "active") {
         return

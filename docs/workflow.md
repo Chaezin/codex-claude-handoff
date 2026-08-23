@@ -7,8 +7,9 @@
 5. The other visible client verifies it and writes a counterspec.
 6. The kit records each artifact and advances state.
 7. Continue until approval, blocking, halt, cap, or seven rounds.
-8. Sync terminal artifacts to `handoff-reviews\<review-name>`.
-9. Optionally remove the temporary `.handoff` only after archival succeeds.
+8. A Claude terminal counterspec is recorded through `finalize-visible` so state changes atomically.
+9. Sync terminal artifacts to `handoff-reviews\<review-name>`.
+10. Remove the temporary `.handoff` only after archival is verified. This cleanup is mandatory for terminal state and forbidden for active state.
 
 `VERDICT: -` means the document is a proposal that still needs the other client. `APPROVED` and `BLOCKED` are terminal when recorded by the confirming side.
 

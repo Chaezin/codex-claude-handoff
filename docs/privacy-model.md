@@ -19,6 +19,8 @@ The visible clients may read the task, state, reviews, and files the user author
 
 The task-creation launcher reads MCP section names from the local Codex configuration so it can disable those servers for the isolated seed turn. Names are placed only in process arguments. The kit must not write them to `.handoff`, state, archives, logs, or reviews. Errors report no server names.
 
+The isolated task receives one local dynamic tool, `codex_app.automation_update`, for its thread heartbeat. No remote app or MCP tool is re-enabled by this injection.
+
 ## Publication scan
 
 `scripts/privacy-scan.ps1` checks personal paths, emails, remote URLs, credential shapes, runtime folders, nested Git repositories, links, reparse points, and large files. Release mode also requires a private denylist stored outside the repository:

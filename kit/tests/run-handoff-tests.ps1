@@ -264,8 +264,7 @@ function Test-HandoffArchiveDoesNotCleanActiveState {
 
         & $syncArchiveScript `
             -ProjectDir $project `
-            -ReviewName "Active Plan" `
-            -CleanHandoffOnFinal | Out-Null
+            -ReviewName "Active Plan" | Out-Null
 
         $archiveDir = Join-Path $project "handoff-reviews\Active-Plan"
         Assert-True (Test-Path -LiteralPath $handoffDir -PathType Container) "active sync does not clean .handoff"
@@ -283,8 +282,10 @@ function Test-HandoffArchiveCleansTerminalState {
         $handoffDir = Join-Path $project ".handoff"
         $codexReview = Join-Path $handoffDir "round-1-codex-review.md"
         $claudeReview = Join-Path $handoffDir "round-1-claude-counterspec.md"
+        $launchLog = Join-Path $handoffDir "open-claude-visible-session.log"
         @("VERDICT: APPROVED", "ROLE: codex", "", "Approved plan.") | Set-Content -Encoding UTF8 -LiteralPath $codexReview
         @("VERDICT: APPROVED", "ROLE: claude", "", "Approved by Claude.") | Set-Content -Encoding UTF8 -LiteralPath $claudeReview
+        "submit evidence" | Set-Content -Encoding UTF8 -LiteralPath $launchLog
 
         $state = Read-State -HandoffDir $handoffDir
         $state.status = "approved"
@@ -302,6 +303,7 @@ function Test-HandoffArchiveCleansTerminalState {
         Assert-True (-not (Test-Path -LiteralPath $handoffDir)) "terminal sync cleans .handoff"
         Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "round-1-codex-review.md") -PathType Leaf) "terminal sync archives Codex review"
         Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "round-1-claude-counterspec.md") -PathType Leaf) "terminal sync archives Claude counterspec"
+        Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "open-claude-visible-session.log") -PathType Leaf) "terminal sync archives Claude launch diagnostics"
         Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "state.final.json") -PathType Leaf) "terminal sync archives final state"
         Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "final-summary.md") -PathType Leaf) "terminal sync writes final summary"
     } finally {
@@ -926,7 +928,7 @@ function Test-VisibleClaudePromptAutoSubmitExists {
     Assert-True ($scriptText.Contains("function Invoke-VisibleClaudePromptSubmit")) "visible Claude prompt has auto-submit helper"
     Assert-True ($scriptText.Contains("function Invoke-ExistingVisibleClaudePrompt")) "visible Claude prompt can target an existing session without URI open"
     Assert-True ($scriptText.Contains("function Get-ExistingClaudeActivationTitles")) "existing-session submit builds project-specific title aliases"
-    Assert-True ($scriptText.Contains("function Focus-ClaudeVisibleInput")) "existing-session submit clicks the estimated Claude input before paste"
+    Assert-True ($scriptText.Contains("function Focus-ClaudeVisibleInput")) "visible submit explicitly focuses the Claude input"
     Assert-True ($scriptText.Contains("function Invoke-ClaudePromptPasteAndSubmit")) "existing-session submit uses a dedicated paste-and-submit helper"
     Assert-True ($scriptText.Contains('"审核 $projectName Handoff"')) "existing-session submit can match Chinese project handoff title"
     Assert-True ($scriptText.Contains('"审核 $projectName Handoff 任务"')) "existing-session submit can match Chinese task-style handoff title"
@@ -937,7 +939,17 @@ function Test-VisibleClaudePromptAutoSubmitExists {
     Assert-True ($scriptText.Contains("existing-session-only mode: not opening claude-code/open URI")) "existing-session mode avoids creating another Claude Code session"
     Assert-True ($scriptText.Contains("function Get-ClaudePromptSubmitKeys")) "auto-submit respects Claude send-key setting"
     Assert-True ($scriptText.Contains("[System.Windows.Forms.SendKeys]::SendWait")) "auto-submit sends the configured key"
-    Assert-True ($scriptText.Contains("preserving URI-provided Claude composer focus before submit")) "first URI submit preserves the Claude composer focus"
+    Assert-True ($scriptText.Contains('"Message input"')) "visible submit targets Claude's accessible Message input"
+    Assert-True ($scriptText.Contains("UIAutomationClient")) "visible submit uses accessibility lookup instead of a fixed coordinate"
+    Assert-True (-not $scriptText.Contains("clicked estimated Claude input area")) "visible submit no longer relies on a fixed input coordinate"
+    $submitFunctionStart = $scriptText.IndexOf("function Invoke-ClaudeSubmitWithVerify")
+    $submitFunctionEnd = $scriptText.IndexOf("function Invoke-ClaudePromptPasteAndSubmit", $submitFunctionStart)
+    Assert-True (($submitFunctionStart -ge 0) -and ($submitFunctionEnd -gt $submitFunctionStart)) "submit helper can be isolated for regression checks"
+    $submitFunction = $scriptText.Substring($submitFunctionStart, $submitFunctionEnd - $submitFunctionStart)
+    $focusCallIndex = $submitFunction.IndexOf("Focus-ClaudeVisibleInput")
+    $submitKeyIndex = $submitFunction.IndexOf("PressSubmit")
+    Assert-True (($focusCallIndex -ge 0) -and ($submitKeyIndex -gt $focusCallIndex)) "2026-08-21 regression: input focus is verified before the submit key"
+    Assert-True (-not $submitFunction.Contains("foreach (`$attempt in 1..2)")) "submit dispatch does not retry and risk a duplicate turn"
     Assert-True ($scriptText.Contains("title activation rejected because foreground was not VS Code")) "title activation is verified against the foreground process"
     Assert-True ($scriptText.Contains('$shell.AppActivate([int]$code.Id)')) "fallback activation targets the VS Code process id"
     Assert-True ($scriptText.Contains("ForceForegroundWindow")) "fallback activation can join the foreground input thread before targeting VS Code"
@@ -1035,6 +1047,175 @@ Wrong round review.
     }
 }
 
+function New-PendingVisibleReviewProject {
+    param([Parameter(Mandatory = $true)][string]$ProjectDir)
+
+    & $initScript -ProjectDir $ProjectDir -Initiator claude | Out-Null
+    $handoffDir = Join-Path $ProjectDir ".handoff"
+    @("VERDICT: -", "ROLE: codex", "", "Codex review.") |
+        Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-2-codex-review.md")
+    $state = Read-State -HandoffDir $handoffDir
+    $state.visible_round = 2
+    $state.pending_review_file = "round-2-codex-review.md"
+    $state.visible_last_codex_review_file = "round-2-codex-review.md"
+    Write-State -HandoffDir $handoffDir -State $state
+    return $handoffDir
+}
+
+function Test-FinalizeVisibleRecordsClaudeTerminalVerdict {
+    foreach ($case in @(
+            @{ Verdict = "APPROVED"; Status = "approved" },
+            @{ Verdict = "BLOCKED"; Status = "blocked" }
+        )) {
+        $project = New-TestProject
+        try {
+            $handoffDir = New-PendingVisibleReviewProject -ProjectDir $project
+            @("VERDICT: $($case.Verdict)", "ROLE: claude", "", "Claude terminal verdict.") |
+                Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-3-claude-counterspec.md")
+
+            & $stateScript finalize-visible `
+                -HandoffDir $handoffDir `
+                -Role claude `
+                -Verdict $case.Verdict `
+                -BodyPath "round-3-claude-counterspec.md" | Out-Null
+
+            $state = Read-State -HandoffDir $handoffDir
+            Assert-Equal $state.status $case.Status "finalize-visible sets terminal status for $($case.Verdict)"
+            Assert-Equal $state.pending_review_file $null "finalize-visible clears pending_review_file"
+            Assert-Equal $state.visible_final_review_file "round-2-codex-review.md" "finalize-visible records the closing Codex review"
+            Assert-Equal $state.visible_last_claude_counterspec_file "round-3-claude-counterspec.md" "finalize-visible records the terminal counterspec"
+            Assert-Equal $state.visible_stop_reason $case.Status "finalize-visible records the stop reason"
+            Assert-Equal $state.visible_last_runner_event "done" "finalize-visible marks the runner done"
+            $claudeHistory = @($state.history | Where-Object { ($_.round -eq 3) -and ($_.turn -eq "claude") })
+            Assert-Equal $claudeHistory.Count 1 "finalize-visible records one Claude history entry"
+            Assert-Equal $claudeHistory[0].verdict $case.Verdict "finalize-visible records the Claude verdict in history"
+
+            & $stateScript validate-visible -HandoffDir $handoffDir | Out-Null
+        } finally {
+            Remove-TestProject -ProjectDir $project
+        }
+    }
+}
+
+function Test-FinalizeVisibleRejectsRepeatCall {
+    $project = New-TestProject
+    try {
+        $handoffDir = New-PendingVisibleReviewProject -ProjectDir $project
+        @("VERDICT: APPROVED", "ROLE: claude", "", "Claude approval.") |
+            Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-3-claude-counterspec.md")
+
+        & $stateScript finalize-visible `
+            -HandoffDir $handoffDir `
+            -Role claude `
+            -Verdict APPROVED `
+            -BodyPath "round-3-claude-counterspec.md" | Out-Null
+
+        $before = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+        $failed = $false
+        try {
+            & $stateScript finalize-visible `
+                -HandoffDir $handoffDir `
+                -Role claude `
+                -Verdict APPROVED `
+                -BodyPath "round-3-claude-counterspec.md" | Out-Null
+        } catch {
+            $failed = $true
+        }
+        Assert-True $failed "finalize-visible refuses to run twice on a terminal handoff"
+        $after = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+        Assert-Equal $after $before "repeated finalize-visible leaves state byte-for-byte unchanged"
+    } finally {
+        Remove-TestProject -ProjectDir $project
+    }
+}
+
+function Test-FinalizeVisibleRejectsFileErrorsWithoutMutation {
+    $project = New-TestProject
+    try {
+        $handoffDir = New-PendingVisibleReviewProject -ProjectDir $project
+        @("VERDICT: REVISE", "ROLE: claude", "", "Not terminal.") |
+            Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-3-claude-counterspec.md")
+        $outsidePath = Join-Path $project "outside-claude-counterspec.md"
+        @("VERDICT: APPROVED", "ROLE: claude", "", "Outside .handoff.") |
+            Set-Content -Encoding UTF8 -LiteralPath $outsidePath
+
+        $before = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+
+        foreach ($case in @(
+                @{ Body = "round-3-claude-counterspec.md"; Message = "finalize-visible rejects a counterspec whose header verdict does not match" },
+                @{ Body = $outsidePath; Message = "finalize-visible rejects a counterspec outside .handoff" },
+                @{ Body = "round-9-claude-counterspec.md"; Message = "finalize-visible rejects a missing counterspec" }
+            )) {
+            $failed = $false
+            try {
+                & $stateScript finalize-visible `
+                    -HandoffDir $handoffDir `
+                    -Role claude `
+                    -Verdict APPROVED `
+                    -BodyPath $case.Body | Out-Null
+            } catch {
+                $failed = $true
+            }
+            Assert-True $failed $case.Message
+        }
+
+        $afterRejections = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+        Assert-Equal $afterRejections $before "rejected counterspec files leave state byte-for-byte unchanged"
+
+        $state = Read-State -HandoffDir $handoffDir
+        $state.pending_review_file = $null
+        $state.visible_last_codex_review_file = $null
+        Write-State -HandoffDir $handoffDir -State $state
+        @("VERDICT: APPROVED", "ROLE: claude", "", "Claude approval.") |
+            Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-4-claude-counterspec.md")
+        $beforeNoReview = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+        $failed = $false
+        try {
+            & $stateScript finalize-visible `
+                -HandoffDir $handoffDir `
+                -Role claude `
+                -Verdict APPROVED `
+                -BodyPath "round-4-claude-counterspec.md" | Out-Null
+        } catch {
+            $failed = $true
+        }
+        Assert-True $failed "finalize-visible rejects finalization with no Codex review to close"
+        $afterNoReview = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "state.json")
+        Assert-Equal $afterNoReview $beforeNoReview "rejected finalize-visible leaves state byte-for-byte unchanged"
+    } finally {
+        Remove-TestProject -ProjectDir $project
+    }
+}
+
+function Test-FinalizeVisibleThenArchiveCleansHandoff {
+    $project = New-TestProject
+    try {
+        $handoffDir = New-PendingVisibleReviewProject -ProjectDir $project
+        @("VERDICT: APPROVED", "ROLE: claude", "", "Claude approval.") |
+            Set-Content -Encoding UTF8 -LiteralPath (Join-Path $handoffDir "round-3-claude-counterspec.md")
+
+        & $stateScript finalize-visible `
+            -HandoffDir $handoffDir `
+            -Role claude `
+            -Verdict APPROVED `
+            -BodyPath "round-3-claude-counterspec.md" | Out-Null
+
+        & $syncArchiveScript `
+            -ProjectDir $project `
+            -ReviewName "Claude Finalized" | Out-Null
+
+        $archiveDir = Join-Path $project "handoff-reviews\Claude-Finalized"
+        Assert-True (-not (Test-Path -LiteralPath $handoffDir)) "archive after Claude finalization removes .handoff"
+        Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "state.final.json") -PathType Leaf) "archive after Claude finalization writes final state"
+        Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "final-summary.md") -PathType Leaf) "archive after Claude finalization writes final summary"
+        Assert-True (Test-Path -LiteralPath (Join-Path $archiveDir "round-3-claude-counterspec.md") -PathType Leaf) "archive after Claude finalization keeps the terminal counterspec"
+        $finalState = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $archiveDir "state.final.json") | ConvertFrom-Json
+        Assert-Equal $finalState.status "approved" "archived final state keeps the approved status"
+    } finally {
+        Remove-TestProject -ProjectDir $project
+    }
+}
+
 Test-InitIsIdempotentAndLocal
 Test-SetPendingReviewFile
 Test-WriteHandoffArtifactRestrictsOutput
@@ -1062,5 +1243,9 @@ Test-VisibleClaudePromptAutoSubmitExists
 Test-SubmitVisibleCodexReviewUsesFileLoopByDefaultStatic
 Test-VisibleReviewStateActionSubmitsAtomically
 Test-VisibleReviewStateActionRejectsInvalidPairWithoutMutation
+Test-FinalizeVisibleRecordsClaudeTerminalVerdict
+Test-FinalizeVisibleRejectsRepeatCall
+Test-FinalizeVisibleRejectsFileErrorsWithoutMutation
+Test-FinalizeVisibleThenArchiveCleansHandoff
 
 Write-Output "All handoff-kit tests passed."

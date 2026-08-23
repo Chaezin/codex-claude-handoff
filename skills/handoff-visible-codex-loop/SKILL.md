@@ -7,6 +7,8 @@ description: Run the Codex-owned visible side of a Codex-Claude handoff from the
 
 Keep the Codex side in the current visible Codex Desktop task.
 
+Read [references/heartbeat-contract.md](references/heartbeat-contract.md) before starting or stopping monitoring.
+
 ## Inputs
 
 Require the project or handoff path. Read:
@@ -41,7 +43,9 @@ Use `VERDICT: -` when the revised proposal still needs Claude confirmation.
 
 Register it with `submit-visible-codex-review.ps1`. Do not use background `codex exec`, open a new Claude session, or start a hidden runner unless the user explicitly chooses that fallback.
 
-Stop on `approved`, `blocked`, `halted`, `capped`, invalid state, missing required files, or the seven-round limit. At terminal state, sync the archive and report:
+For a Claude `APPROVED` or `BLOCKED` counterspec that has not yet changed state, call `handoff-state.ps1 finalize-visible` with the exact counterspec and verdict before archival. Do not reproduce terminal writes in the skill.
+
+Stop on `approved`, `blocked`, `halted`, `capped`, invalid state, missing required files, or the seven-round limit. At terminal state, sync and verify the archive, confirm `.handoff` was removed, pause the heartbeat, and report:
 
 - 方案文件
 - 批准/终审文件

@@ -20,6 +20,18 @@ ROLE: claude
 - Use `REVISE` for concrete, locally verifiable corrections.
 - Use `BLOCKED` when progress requires missing user input or unavailable access.
 
+For `APPROVED` or `BLOCKED`, call the bundled state machine before archival:
+
+```powershell
+& "<kit>\handoff-state.ps1" finalize-visible `
+  -HandoffDir "<project>\.handoff" `
+  -Role claude `
+  -Verdict APPROVED `
+  -BodyPath "round-<N>-claude-counterspec.md"
+```
+
+Use the counterspec's actual terminal verdict. If validation fails, preserve `.handoff` and report the exact error; do not edit terminal fields directly.
+
 The Codex-visible loop owns Codex continuation. Do not start background Claude or Codex processes as the main review path. Stop at a terminal verdict or seven rounds.
 
-At terminal state, run `sync-handoff-archive.ps1` from the resolved kit and report the proposal, approval/final review, and state paths.
+At terminal state, run `sync-handoff-archive.ps1` from the resolved kit, verify `state.final.json`, `final-summary.md`, the referenced final artifacts, and removal of `.handoff`, then report the proposal, approval/final review, and archived state paths.

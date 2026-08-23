@@ -63,3 +63,4 @@ skills/handoff-runner/references/artifact-contract.md
 skills/handoff-visible-codex-loop/SKILL.md
 skills/handoff-visible-codex-loop/agents/openai.yaml
 skills/handoff-visible-codex-loop/references/artifact-contract.md
+skills/handoff-visible-codex-loop/references/heartbeat-contract.md

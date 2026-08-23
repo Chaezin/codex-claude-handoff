@@ -7,9 +7,22 @@ import {
   configuredMcpServerNames,
   dispatchCodexThread,
   expectedCliVersion,
+  handoffDynamicTools,
   isolatedAppServerArgs,
   verifyProtocolContract,
 } from "../codex-app-server-launcher.mjs";
+
+test("desktop task receives only the handoff heartbeat tool", () => {
+  assert.equal(handoffDynamicTools.length, 1);
+  const [namespace] = handoffDynamicTools;
+  assert.equal(namespace.type, "namespace");
+  assert.equal(namespace.name, "codex_app");
+  assert.equal(namespace.tools.length, 1);
+  assert.equal(namespace.tools[0].type, "function");
+  assert.equal(namespace.tools[0].name, "automation_update");
+  assert.equal(namespace.tools[0].deferLoading, true);
+  assert.equal(namespace.tools[0].inputSchema.oneOf.length, 4);
+});
 
 test("launcher disables every configured MCP server and isolation feature", (t) => {
   const temporaryDir = mkdtempSync(join(tmpdir(), "codex-app-server-launcher-"));

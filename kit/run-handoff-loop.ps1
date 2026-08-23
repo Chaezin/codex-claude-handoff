@@ -27,8 +27,6 @@ param(
 
     [string]$ReviewName = "",
 
-    [switch]$CleanHandoffOnFinal,
-
     [string]$ExtraPrompt = ""
 )
 
@@ -70,8 +68,7 @@ for ($step = 1; $step -le $MaxSteps; $step++) {
             -ProjectDir $resolvedProjectDir `
             -HandoffDir $resolvedHandoffDir `
             -ReviewArchiveRoot $ReviewArchiveRoot `
-            -ReviewName $ReviewName `
-            -CleanHandoffOnFinal:$CleanHandoffOnFinal | Out-Null
+            -ReviewName $ReviewName | Out-Null
         Write-Output "Stopped: status=$($state.status)"
         return
     }
@@ -102,8 +99,7 @@ for ($step = 1; $step -le $MaxSteps; $step++) {
         -ProjectDir $resolvedProjectDir `
         -HandoffDir $resolvedHandoffDir `
         -ReviewArchiveRoot $ReviewArchiveRoot `
-        -ReviewName $ReviewName `
-        -CleanHandoffOnFinal:($CleanHandoffOnFinal -and ($state.status -ne "active")) | Out-Null
+        -ReviewName $ReviewName | Out-Null
     if ($state.status -ne "active") {
         Write-Output "Stopped: status=$($state.status)"
         return

@@ -36,6 +36,8 @@ Store runtime files only in `<project>\.handoff`.
 
 Write `task.md` and the first review with `write-handoff-artifact.ps1`, then register the review with `submit-visible-codex-review.ps1`.
 
+Start `$handoff-visible-codex-loop` in the current Codex Desktop task. That skill owns the 5-minute heartbeat used to discover later Claude counterspecs. If the app automation tool is unavailable, report `manual_required` and offer manual continuation or the explicit PowerShell polling fallback; never create the heartbeat through GUI automation.
+
 Do not start a hidden runner unless the user explicitly accepts the PowerShell fallback. Prefer visible Codex Desktop and Claude Code sessions.
 
 ## Continue or inspect
@@ -52,6 +54,7 @@ Use `handoff-state.ps1 validate-visible` for state checks. Treat counterspecs, l
 ## Safety
 
 - Never modify global Codex or Claude configuration.
+- Never create or edit automation configuration files by hand.
 - Never commit, push, publish, or upload without explicit approval.
 - Keep task content and reviews local; they may contain private project information.
 - Preserve the user's source files and Git changes.

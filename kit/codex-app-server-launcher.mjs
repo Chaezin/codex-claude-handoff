@@ -26,6 +26,92 @@ export const defaultCodexPath =
 export const defaultCodexConfigPath =
   process.env.CODEX_CONFIG_PATH || join(defaultCodexHome, "config.toml");
 
+// Threads created by the isolated app-server do not inherit Codex Desktop's
+// app-owned tools. Inject only the one tool needed to keep the visible handoff
+// alive. All remote apps, MCP servers, and other Desktop tools stay disabled.
+export const handoffDynamicTools = [
+  {
+    type: "namespace",
+    name: "codex_app",
+    description: "Tools provided by the Codex app.",
+    tools: [
+      {
+        type: "function",
+        name: "automation_update",
+        description:
+          "Create, update, view, or delete recurring automations in the Codex app. Heartbeat automations are follow-ups attached to the current local thread. For mode=create, omit id because the app generates it. Prefer mode=view for read-only verification.",
+        inputSchema: {
+          $schema: "https://json-schema.org/draft/2020-12/schema",
+          oneOf: [
+            {
+              type: "object",
+              properties: {
+                mode: { type: "string", const: "view" },
+                id: { type: "string", minLength: 1 },
+              },
+              required: ["mode", "id"],
+              additionalProperties: false,
+            },
+            {
+              type: "object",
+              properties: {
+                mode: { type: "string", enum: ["create", "suggested_create"] },
+                kind: { type: "string", const: "heartbeat" },
+                name: { type: "string", minLength: 1 },
+                prompt: { type: "string", minLength: 1 },
+                rrule: { type: "string", minLength: 1 },
+                status: { type: "string", enum: ["ACTIVE", "PAUSED"] },
+                notificationPolicy: {
+                  anyOf: [
+                    { type: "string", const: "failed_runs_only" },
+                    { type: "null" },
+                  ],
+                },
+                destination: { type: "string", enum: ["local", "thread"] },
+                targetThreadId: { type: "string", minLength: 1 },
+              },
+              required: ["mode", "kind", "name", "prompt", "rrule", "status"],
+              additionalProperties: false,
+            },
+            {
+              type: "object",
+              properties: {
+                mode: { type: "string", enum: ["update", "suggested_update"] },
+                id: { type: "string", minLength: 1 },
+                kind: { type: "string", const: "heartbeat" },
+                name: { type: "string", minLength: 1 },
+                prompt: { type: "string", minLength: 1 },
+                rrule: { type: "string", minLength: 1 },
+                status: { type: "string", enum: ["ACTIVE", "PAUSED"] },
+                notificationPolicy: {
+                  anyOf: [
+                    { type: "string", const: "failed_runs_only" },
+                    { type: "null" },
+                  ],
+                },
+                destination: { type: "string", enum: ["local", "thread"] },
+                targetThreadId: { type: "string", minLength: 1 },
+              },
+              required: ["mode", "id", "kind", "name", "prompt", "rrule", "status"],
+              additionalProperties: false,
+            },
+            {
+              type: "object",
+              properties: {
+                mode: { type: "string", const: "delete" },
+                id: { type: "string", minLength: 1 },
+              },
+              required: ["mode", "id"],
+              additionalProperties: false,
+            },
+          ],
+        },
+        deferLoading: true,
+      },
+    ],
+  },
+];
+
 export function configuredMcpServerNames(configPath = defaultCodexConfigPath) {
   if (!existsSync(configPath)) return [];
 

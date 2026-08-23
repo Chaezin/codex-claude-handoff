@@ -27,6 +27,8 @@ flowchart LR
 
 四个 Codex guard skill 属于可选增强，运行时自动发现，本仓库不捆绑。
 
+Codex 可见循环会在 Codex Desktop 提供 app automation 工具时使用当前任务的 heartbeat。Claude-first 创建任务时只注入这一个本地工具；远程 apps 和 MCP 工具仍保持隔离。
+
 ## 运行条件
 
 - Windows 和 PowerShell 7。
@@ -101,6 +103,8 @@ $kit = if ($env:CODEX_HANDOFF_KIT) {
 - `submitted_verified`：已经观察到消息提交记录。
 - `dispatched_unverified`：Windows 已接收打开链接的请求，但没有独立确认目标窗口成功打开。
 - `manual_required`：下一步需要人工完成或确认。
+
+Claude 的终审结论会通过状态机一次性登记，归档验证完成后再清理临时 `.handoff`。活动中的 handoff 不会被清理。
 
 ## 更多说明
 
