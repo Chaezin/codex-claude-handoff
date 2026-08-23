@@ -30,6 +30,8 @@ Resolve the kit from `CODEX_HANDOFF_KIT`, then `$env:CODEX_HOME\handoff-kit`, th
 
 6. Continue with `$handoff-visible-cc-loop`.
 
+The task creator injects only `codex_app.automation_update`, allowing the visible Codex task to own its heartbeat while remote apps, MCP servers, and other Desktop tools remain disabled during task creation.
+
 If dispatch returns `dispatched_unverified`, say that Windows accepted the deep link but the Codex window was not independently confirmed.
 
 ## Safety

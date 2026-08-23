@@ -7,9 +7,7 @@ param(
 
     [string]$ReviewArchiveRoot = "handoff-reviews",
 
-    [string]$ReviewName = "",
-
-    [switch]$CleanHandoffOnFinal
+    [string]$ReviewName = ""
 )
 
 Set-StrictMode -Version Latest
@@ -297,6 +295,7 @@ Write-HandoffState -ResolvedHandoffDir $resolvedHandoffDir -State $state
 Copy-IfExists -SourcePath (Join-Path $resolvedHandoffDir "task.md") -DestinationDir $archiveDir
 Copy-IfExists -SourcePath (Join-Path $resolvedHandoffDir "PROTOCOL.md") -DestinationDir $archiveDir
 Copy-IfExists -SourcePath (Join-Path $resolvedHandoffDir "state.json") -DestinationDir $archiveDir -DestinationName "state.latest.json"
+Copy-IfExists -SourcePath (Join-Path $resolvedHandoffDir "open-claude-visible-session.log") -DestinationDir $archiveDir
 
 Get-ChildItem -LiteralPath $resolvedHandoffDir -File -ErrorAction SilentlyContinue |
     Where-Object {

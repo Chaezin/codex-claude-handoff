@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet("init", "new-round", "wrap", "advance", "commit", "show", "set-review", "record-visible", "submit-visible-review", "validate-visible")]
+    [ValidateSet("init", "new-round", "wrap", "advance", "commit", "show", "set-review", "record-visible", "submit-visible-review", "finalize-visible", "validate-visible")]
     [string]$Action,
 
     [string]$HandoffDir = (Join-Path (Get-Location).Path ".handoff"),
@@ -406,6 +406,71 @@ function Submit-VisibleReviewState {
     Write-Output "Submitted visible review state: counterspec=$counterspecName review=$reviewName"
 }
 
+function Complete-VisibleClaudeTerminalState {
+    param([Parameter(Mandatory = $true)][string]$ResolvedHandoffDir)
+
+    if ($Role -and ($Role -ne "claude")) {
+        throw "Action finalize-visible only finalizes Claude verdicts, got role: $Role"
+    }
+    if (@("APPROVED", "BLOCKED") -notcontains $Verdict) {
+        throw "Action finalize-visible requires -Verdict APPROVED or BLOCKED"
+    }
+    if (-not $BodyPath) {
+        throw "Action finalize-visible requires -BodyPath"
+    }
+
+    $counterspecPath = Resolve-DirectHandoffFile -ResolvedHandoffDir $ResolvedHandoffDir -Path $BodyPath -Label "Claude counterspec"
+    $counterspecName = Split-Path -Leaf $counterspecPath
+    $counterspecHeader = Read-RoundHeader -Path $counterspecPath -ExpectedRole "claude"
+    if ($counterspecHeader.Verdict -ne $Verdict) {
+        throw "Counterspec verdict is '$($counterspecHeader.Verdict)' but -Verdict is '$Verdict': $counterspecName"
+    }
+
+    $state = Read-State -ResolvedHandoffDir $ResolvedHandoffDir
+    if ($state.status -ne "active") {
+        throw "Visible finalization requires active state, got: $($state.status)"
+    }
+
+    $counterspecRound = if ($Round -ge 1) {
+        $Round
+    } elseif ($counterspecName -match '^round-(\d+)-claude-counterspec\.md$') {
+        [int]$Matches[1]
+    } elseif ($state.PSObject.Properties.Name -contains "visible_round") {
+        [int]$state.visible_round
+    } else {
+        [int]$state.round
+    }
+
+    $finalReviewFile = if ($state.PSObject.Properties.Name -contains "pending_review_file") {
+        [string]$state.pending_review_file
+    } else {
+        ""
+    }
+    if (-not $finalReviewFile) {
+        $finalReviewFile = if ($state.PSObject.Properties.Name -contains "visible_last_codex_review_file") {
+            [string]$state.visible_last_codex_review_file
+        } else {
+            ""
+        }
+    }
+    if (-not $finalReviewFile) {
+        throw "Visible finalization requires a Codex review to close: no pending_review_file or visible_last_codex_review_file"
+    }
+    $finalReviewPath = Resolve-DirectHandoffFile -ResolvedHandoffDir $ResolvedHandoffDir -Path $finalReviewFile -Label "final Codex review"
+    $finalReviewFile = Split-Path -Leaf $finalReviewPath
+
+    Set-HistoryVerdict -State $state -Round $counterspecRound -RoundRole "claude" -RoundVerdict $Verdict -FileName $counterspecName
+    Set-StateProperty -State $state -Name "visible_last_claude_counterspec_file" -Value $counterspecName
+    Set-StateProperty -State $state -Name "pending_review_file" -Value $null
+    Set-StateProperty -State $state -Name "visible_final_review_file" -Value $finalReviewFile
+    Set-StateProperty -State $state -Name "visible_stop_reason" -Value $Verdict.ToLowerInvariant()
+    Set-StateProperty -State $state -Name "visible_last_runner_event" -Value "done"
+    Set-StateProperty -State $state -Name "visible_last_error" -Value $null
+    Set-StateProperty -State $state -Name "status" -Value $(if ($Verdict -eq "APPROVED") { "approved" } else { "blocked" })
+    Write-State -ResolvedHandoffDir $ResolvedHandoffDir -State $state
+    Write-Output "Finalized visible handoff: status=$($state.status) counterspec=$counterspecName final_review=$finalReviewFile"
+}
+
 function Assert-VisibleState {
     param([Parameter(Mandatory = $true)][string]$ResolvedHandoffDir)
 
@@ -688,6 +753,9 @@ switch ($Action) {
     }
     "submit-visible-review" {
         Submit-VisibleReviewState -ResolvedHandoffDir $resolvedHandoffDir
+    }
+    "finalize-visible" {
+        Complete-VisibleClaudeTerminalState -ResolvedHandoffDir $resolvedHandoffDir
     }
     "validate-visible" {
         Assert-VisibleState -ResolvedHandoffDir $resolvedHandoffDir

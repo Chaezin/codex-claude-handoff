@@ -50,8 +50,6 @@ param(
 
     [string]$ReviewName = "",
 
-    [switch]$CleanHandoffOnFinal,
-
     [switch]$InitializeOnly
 )
 
@@ -164,9 +162,6 @@ if ($VisibleReviewMode) {
         if ($ReviewName) {
             $runnerArgs += @("-ReviewName", $ReviewName)
         }
-        if ($CleanHandoffOnFinal) {
-            $runnerArgs += "-CleanHandoffOnFinal"
-        }
         if ($VisibleCodexThreadMode) {
             $runnerArgs += "-VisibleCodexThreadMode"
         }
@@ -203,5 +198,4 @@ if ($VisibleReviewMode) {
     -ClaudePermissionMode $ClaudePermissionMode `
     -ReviewArchiveRoot $ReviewArchiveRoot `
     -ReviewName $ReviewName `
-    -CleanHandoffOnFinal:$CleanHandoffOnFinal `
     -ExtraPrompt $ExtraPrompt

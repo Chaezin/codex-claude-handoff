@@ -487,12 +487,6 @@ public static class VisibleHandoffNativeMethods {
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
-    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-    [DllImport("user32.dll")]
-    public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
-
-    [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
     [DllImport("user32.dll")]
@@ -565,44 +559,8 @@ public static class VisibleHandoffNativeMethods {
         }
     }
 
-    public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
-    public const uint MOUSEEVENTF_LEFTUP = 0x0004;
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct RECT {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
 }
 "@
-}
-
-function Invoke-MouseClick {
-    param(
-        [Parameter(Mandatory = $true)][int]$X,
-        [Parameter(Mandatory = $true)][int]$Y
-    )
-
-    Add-VisibleInputNativeMethods
-    [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point($X, $Y)
-    Start-Sleep -Milliseconds 120
-    [VisibleHandoffNativeMethods]::mouse_event(
-        [VisibleHandoffNativeMethods]::MOUSEEVENTF_LEFTDOWN,
-        0,
-        0,
-        0,
-        [UIntPtr]::Zero
-    )
-    Start-Sleep -Milliseconds 80
-    [VisibleHandoffNativeMethods]::mouse_event(
-        [VisibleHandoffNativeMethods]::MOUSEEVENTF_LEFTUP,
-        0,
-        0,
-        0,
-        [UIntPtr]::Zero
-    )
 }
 
 function Focus-ClaudeVisibleInput {
@@ -615,25 +573,40 @@ function Focus-ClaudeVisibleInput {
         return $false
     }
 
-    $rect = New-Object VisibleHandoffNativeMethods+RECT
-    if (-not [VisibleHandoffNativeMethods]::GetWindowRect($handle, [ref]$rect)) {
-        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "could not get foreground window rect for Claude input focus"
+    try {
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+        $nameCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty,
+            "Message input"
+        )
+        $candidates = $root.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            $nameCondition
+        )
+        foreach ($candidate in $candidates) {
+            if (
+                ($candidate.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) -and
+                $candidate.Current.IsEnabled -and
+                $candidate.Current.IsKeyboardFocusable -and
+                (-not $candidate.Current.IsOffscreen)
+            ) {
+                $candidate.SetFocus()
+                Start-Sleep -Milliseconds 150
+                if ($candidate.Current.HasKeyboardFocus) {
+                    Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "focused Claude Message input through UI Automation"
+                    return $true
+                }
+            }
+        }
+    } catch {
+        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "Claude Message input accessibility lookup failed: $($_.Exception.Message)"
         return $false
     }
 
-    $width = $rect.Right - $rect.Left
-    $height = $rect.Bottom - $rect.Top
-    if (($width -lt 400) -or ($height -lt 300)) {
-        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "foreground window too small for safe Claude input focus: ${width}x${height}"
-        return $false
-    }
-
-    $inputX = [int]($rect.Left + ($width * 0.62))
-    $inputY = [int]($rect.Bottom - [Math]::Min(95, [Math]::Max(60, [int]($height * 0.08))))
-    Invoke-MouseClick -X $inputX -Y $inputY
-    Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "clicked estimated Claude input area at $inputX,$inputY"
-    Start-Sleep -Milliseconds 250
-    return $true
+    Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "could not focus visible Claude Message input through UI Automation"
+    return $false
 }
 
 function Test-ForegroundIsVSCode {
@@ -667,7 +640,7 @@ function Test-ClaudeSubmitAccepted {
     param(
         [Parameter(Mandatory = $true)][string]$WorkspaceDir,
         [Parameter(Mandatory = $true)][string]$Marker,
-        [int]$TimeoutSeconds = 25
+        [int]$TimeoutSeconds = 8
     )
 
     if (-not $Marker) { return $false }
@@ -692,8 +665,8 @@ function Test-ClaudeSubmitAccepted {
 function Invoke-ClaudeSubmitWithVerify {
     <#
       Presses the configured submit key with a real key event, then proves the
-      turn actually started. Returns "submitted_verified", "dispatched_unverified"
-      or "manual_required".
+      turn appeared after dispatch. Returns "submitted_verified",
+      "dispatched_unverified" or "manual_required".
     #>
     param(
         [Parameter(Mandatory = $true)][string]$ResolvedHandoffDir,
@@ -704,26 +677,27 @@ function Invoke-ClaudeSubmitWithVerify {
     Add-VisibleInputNativeMethods
     $withCtrl = (Get-ClaudePromptSubmitKeys) -eq "^{ENTER}"
 
-    foreach ($attempt in 1..2) {
-        if (-not (Test-ForegroundIsVSCode)) {
-            Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit attempt $attempt skipped: foreground is not VS Code"
-            return "manual_required"
-        }
-
-        [VisibleHandoffNativeMethods]::PressSubmit($withCtrl)
-        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "pressed Claude submit key (ctrl=$withCtrl) attempt $attempt"
-
-        if (-not $WorkspaceDir -or -not $Marker) {
-            return "dispatched_unverified"
-        }
-        if (Test-ClaudeSubmitAccepted -WorkspaceDir $WorkspaceDir -Marker $Marker) {
-            Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit verified in Claude transcript on attempt $attempt"
-            return "submitted_verified"
-        }
-        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit unconfirmed on attempt $attempt; transcript did not record the prompt"
-        Start-Sleep -Milliseconds 1200
+    if (-not (Test-ForegroundIsVSCode)) {
+        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit skipped: foreground is not VS Code"
+        return "manual_required"
     }
 
+    if (-not (Focus-ClaudeVisibleInput -ResolvedHandoffDir $ResolvedHandoffDir)) {
+        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit skipped: Claude Message input could not be focused"
+        return "manual_required"
+    }
+
+    [VisibleHandoffNativeMethods]::PressSubmit($withCtrl)
+    Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "pressed Claude submit key once after verified input focus (ctrl=$withCtrl)"
+
+    if (-not $WorkspaceDir -or -not $Marker) {
+        return "dispatched_unverified"
+    }
+    if (Test-ClaudeSubmitAccepted -WorkspaceDir $WorkspaceDir -Marker $Marker) {
+        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "Claude transcript recorded a turn after submit dispatch"
+        return "submitted_verified"
+    }
+    Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "submit unconfirmed; transcript did not record the prompt within the verification window"
     return "manual_required"
 }
 
@@ -736,7 +710,13 @@ function Invoke-ClaudePromptPasteAndSubmit {
     )
 
     if ($ClickInputFirst) {
-        Focus-ClaudeVisibleInput -ResolvedHandoffDir $ResolvedHandoffDir | Out-Null
+        if (-not (Focus-ClaudeVisibleInput -ResolvedHandoffDir $ResolvedHandoffDir)) {
+            Set-PromptSubmitStatus `
+                -ResolvedHandoffDir $ResolvedHandoffDir `
+                -Status "manual_required" `
+                -ErrorMessage "Claude Message input could not be focused; prompt was copied to the clipboard but not pasted."
+            return
+        }
     }
 
     if (-not (Test-ForegroundIsVSCode)) {
@@ -827,10 +807,6 @@ function Invoke-VisibleClaudePromptSubmit {
         }
 
         Start-Sleep -Milliseconds 600
-        # The Claude URI already focuses the composer. Clicking a fixed
-        # window-bottom coordinate here can hit VS Code's terminal panel when
-        # that panel is open, moving focus away from the prompt before submit.
-        Add-LaunchLog -ResolvedHandoffDir $ResolvedHandoffDir -Message "preserving URI-provided Claude composer focus before submit"
 
         $status = Invoke-ClaudeSubmitWithVerify `
             -ResolvedHandoffDir $ResolvedHandoffDir `

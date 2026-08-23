@@ -29,6 +29,8 @@ flowchart LR
 
 The optional Codex guard skills are discovered at runtime. They are not bundled.
 
+The visible Codex loop uses a thread heartbeat when Codex Desktop exposes its app automation tool. Claude-first task creation injects only that one local tool; remote apps and MCP tools remain isolated.
+
 ## Requirements
 
 - Windows and PowerShell 7.
@@ -103,6 +105,8 @@ Handoff artifacts may contain private task text. Keep `.handoff` and `handoff-re
 - `submitted_verified`: a submitted message was observed.
 - `dispatched_unverified`: Windows accepted the deep link; the target window was not independently confirmed.
 - `manual_required`: a person must complete or verify the next visible action.
+
+Terminal Claude verdicts are recorded atomically, archived, and followed by verified cleanup of the temporary `.handoff` directory. Active handoffs are never cleaned.
 
 ## Documentation
 

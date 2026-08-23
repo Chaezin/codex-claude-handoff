@@ -31,8 +31,8 @@ Use `-` for a proposal or revision that still needs the other side's confirmatio
 2. The kit validates its header and filename.
 3. The kit records the artifact in `history`.
 4. `REVISE` or `-` continues to the other role.
-5. `APPROVED` sets `status=approved`.
-6. `BLOCKED` sets `status=blocked`.
+5. A confirming `APPROVED` sets `status=approved` through a terminal state action.
+6. A confirming `BLOCKED` sets `status=blocked` through a terminal state action.
 7. Exceeding seven visible rounds sets `status=capped`.
 8. Invalid or explicitly stopped work sets `status=halted`.
 
@@ -44,7 +44,9 @@ Use `-` for a proposal or revision that still needs the other side's confirmatio
 - Claude work stays in the current visible Claude Code session.
 - A PowerShell polling runner is an optional fallback, not the default loop.
 - Do not replace visible review with background `codex exec` or `claude -p` unless the user explicitly accepts that different execution path.
-- `submitted_verified` means a submitted message was observed in the session record.
+- A Codex Desktop heartbeat is the normal trigger for later Codex turns. If the app automation tool is unavailable, record `manual_required`; never click through the GUI or edit automation configuration by hand.
+- The Claude launcher focuses the accessible `Message input` before dispatching one submit key. Focus failure records `manual_required` without sending a blind key.
+- `submitted_verified` means the matching prompt appeared as a submitted turn in the Claude transcript. It cannot attribute a manual click during the verification window.
 - `dispatched_unverified` means Windows accepted the deep link; it does not prove the target window opened.
 - `manual_required` means the next user-visible action was not verified automatically.
 
@@ -82,4 +84,16 @@ Terminal sync writes:
 - `state.final.json`
 - the proposal and approval/final artifact
 
-When cleanup is enabled, remove only the project-local `.handoff` directory after the archive succeeds.
+Terminal cleanup is mandatory. Remove only the project-local `.handoff` directory, and only after the archive contains `state.final.json`, `final-summary.md`, and every state-referenced final artifact. Active handoffs are never deleted.
+
+A Claude `APPROVED` or `BLOCKED` file is not terminal until the host calls:
+
+```powershell
+& "<kit>\handoff-state.ps1" finalize-visible `
+  -HandoffDir "<project>\.handoff" `
+  -Role claude `
+  -Verdict APPROVED `
+  -BodyPath "round-<N>-claude-counterspec.md"
+```
+
+The action validates the file header, requires an active state and a Codex review to close, and writes all terminal fields atomically before archival.

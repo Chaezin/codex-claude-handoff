@@ -7,13 +7,13 @@
 - [ ] A private denylist outside the repository is used in release mode.
 - [ ] New Git history contains no private runtime paths or author metadata.
 - [ ] ZIP extraction passes the same allowlist and privacy scans.
-- [ ] Original skill and kit hashes are unchanged.
+- [ ] The intended skill and kit baseline hashes are recorded before packaging.
 - [ ] Original and backup remotes are unchanged.
 - [ ] `gh api user` canonical identity is shown to the user.
 - [ ] Candidate repository name is checked.
 - [ ] Target owner and visibility are confirmed by the user.
 - [ ] Commit is explicitly approved.
-- [ ] Repository creation is explicitly approved.
+- [ ] Repository creation is explicitly approved when creating a new repository.
 - [ ] Push is explicitly approved.
 - [ ] Release creation or file upload is explicitly approved.
 

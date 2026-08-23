@@ -31,8 +31,6 @@ param(
 
     [switch]$StartHiddenRunner,
 
-    [switch]$CleanHandoffOnFinal,
-
     [switch]$DryRunClaudeSession
 )
 
@@ -253,8 +251,7 @@ if ($ConsumedCounterspecPath -and (-not $terminalByCodex)) {
     -ProjectDir $resolvedProjectDir `
     -HandoffDir $resolvedHandoffDir `
     -ReviewArchiveRoot $ReviewArchiveRoot `
-    -ReviewName $ReviewName `
-    -CleanHandoffOnFinal:($CleanHandoffOnFinal -and $terminalByCodex) | Out-Null
+    -ReviewName $ReviewName | Out-Null
 
 if ($terminalByCodex) {
     Write-Output "Submitted visible Codex review: $resolvedReviewPath verdict=$verdict"
@@ -308,9 +305,6 @@ if (-not $terminalByCodex) {
         )
         if ($ReviewName) {
             $runnerArgs += @("-ReviewName", $ReviewName)
-        }
-        if ($CleanHandoffOnFinal) {
-            $runnerArgs += "-CleanHandoffOnFinal"
         }
         if ($VSCodeWorkspaceDir) {
             $runnerArgs += @("-VSCodeWorkspaceDir", $VSCodeWorkspaceDir)

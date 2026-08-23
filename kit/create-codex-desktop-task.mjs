@@ -16,7 +16,10 @@
 //   ROLLOUT <path>
 //   SEED_TURN_DONE | SEED_ERROR <message>
 
-import { spawnIsolatedAppServer } from "./codex-app-server-launcher.mjs";
+import {
+  handoffDynamicTools,
+  spawnIsolatedAppServer,
+} from "./codex-app-server-launcher.mjs";
 
 const cwd = process.argv[2];
 if (!cwd) {
@@ -79,6 +82,7 @@ try {
   // cwd decides the Codex Desktop sidebar grouping.
   const threadStartParams = {
     cwd,
+    dynamicTools: handoffDynamicTools,
     approvalPolicy: "never",
     permissions: ":read-only",
     ephemeral: false,

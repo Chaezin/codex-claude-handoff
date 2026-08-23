@@ -64,6 +64,22 @@ public class HandoffFg {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  public static void TapAlt() {
+    // Windows only lets a process call SetForegroundWindow when it is already
+    // the foreground process, was started by it, or received the last input
+    // event. A handoff started while Codex Desktop itself holds focus meets
+    // none of those, and the call is refused outright — measured 2026-08-10:
+    // SetForegroundWindow returned false and focus never moved.
+    //
+    // Tapping ALT makes this process the last input receiver, which satisfies
+    // the rule. Same measurement: with the tap, the call returned true and the
+    // target window came forward. The two focus re-checks before paste and
+    // before submit still guard against typing into the wrong window.
+    keybd_event(0x12, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(40);
+    keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(80);
+  }
   public static void PressSubmit(bool withCtrl) {
     // VK_RETURN via keybd_event. SendKeys "{ENTER}" was observed 2026-07-27 to
     // land in the Codex composer without submitting; a real key down/up pair is
@@ -134,6 +150,7 @@ function Set-CodexForeground {
     $main = Get-Process | Where-Object { $_.Path -like "*OpenAI.Codex*" -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
     if (-not $main) { return $false }
     if ([HandoffFg]::IsIconic($main.MainWindowHandle)) { [HandoffFg]::ShowWindow($main.MainWindowHandle, 9) | Out-Null }
+    [HandoffFg]::TapAlt()
     [HandoffFg]::SetForegroundWindow($main.MainWindowHandle) | Out-Null
     Start-Sleep -Milliseconds 600
     return [bool](Get-CodexForegroundWindow -CodexPids (Get-CodexProcessIds))
@@ -197,6 +214,7 @@ if ($NoPaste) {
 $main = Get-Process | Where-Object { $_.Path -like "*OpenAI.Codex*" -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if ($main) {
     if ([HandoffFg]::IsIconic($main.MainWindowHandle)) { [HandoffFg]::ShowWindow($main.MainWindowHandle, 9) | Out-Null }
+    [HandoffFg]::TapAlt()
     [HandoffFg]::SetForegroundWindow($main.MainWindowHandle) | Out-Null
 }
 
